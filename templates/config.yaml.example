@@ -13,9 +13,12 @@
 #   license — public domain / Creative Commons compatible with
 #             commercial reuse (e.g. CC BY; never CC BY-NC).
 # The record states who granted it, when, the scope, and where the proof
-# lives (email/message/file reference). A source without a complete
-# record is skipped by the monitor, never selected/downloaded/uploaded
-# by the worker, purged from the queue, and listed by the reporter.
+# lives (a generic location is enough; never paste or commit the proof
+# document itself). An optional `conditions` field records required
+# terms such as exact channel-description text or links. A source
+# without a complete record is skipped by the monitor, never selected,
+# downloaded or uploaded by the worker, purged from the queue, and
+# listed by the reporter.
 # Credit lines, own-brand naming and a creator's absence from Rumble are
 # NOT a rights basis. The placeholders below deliberately FAIL the gate:
 # copying this file verbatim runs nothing until real records replace them.
@@ -71,7 +74,10 @@ channels:
           granted_by: "TODO creator name/handle who granted it"
           date: "TODO YYYY-MM-DD authorization was granted"
           scope: "TODO republication and monetization on Rumble (state any limits: catalog vs new videos, term, revocation)"
-          proof: "TODO where the proof lives (email/message/file reference)"
+          proof: "TODO where the proof lives (generic location only; do not paste the document)"
+          # Optional: exact terms that must be honored, e.g. required
+          # fan-channel notice/link in the Rumble channel description.
+          conditions: "TODO exact required description text/link, or remove this field if none"
       # Type "license": public domain / CC compatible with commercial reuse.
       - name: "TODO licensed source name"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
@@ -114,7 +120,10 @@ channels:
           granted_by: "TODO creator name/handle who granted it"
           date: "TODO YYYY-MM-DD authorization was granted"
           scope: "TODO republication and monetization on Rumble (state any limits)"
-          proof: "TODO where the proof lives (email/message/file reference)"
+          proof: "TODO where the proof lives (generic location only; do not paste the document)"
+          # Optional: exact terms that must be honored, e.g. required
+          # fan-channel notice/link in the Rumble channel description.
+          conditions: "TODO exact required description text/link, or remove this field if none"
       # Disabled pivot source if the main source ever has to be swapped.
       # Needs its own complete authorization record before enabling.
       - name: "Pivot Source (disabled, no authorization record yet)"

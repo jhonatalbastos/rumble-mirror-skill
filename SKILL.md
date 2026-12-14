@@ -135,37 +135,49 @@ per-source authorization question → record → only then config.**
    case. If an authorized creator later launches their own Rumble
    channel, revisit the arrangement with the owner.
 4. **Present the shortlist** — candidates, numbers, proposed brand name
-   and cadence — and then **ask the owner, per source: "Do you have
-   authorization for this one?"** Three answers are possible:
-   - **Own channel** → record type `own` (owner, date recorded, scope,
-     where ownership is evidenced).
-   - **Creator authorization** → record type `creator`: who granted
-     it, when, scope covering **republication and monetization on
-     Rumble** (catalog vs new videos only, term, territory, revocation),
-     and where the proof lives (email/message/file reference). If the
-     owner does not have it yet, the source waits — offer to draft the
-     request to the creator; do not proceed on an expectation.
-   - **License** → record type `license`: the exact license (public
-     domain, CC BY, …), licensor, date verified, scope stating
-     commercial reuse is allowed, attribution requirements, and where
-     the license notice is evidenced. Verify the license actually
-     applies to the videos (channel-level claims vs per-video notices
-     differ) and that it is compatible with monetized reuse — CC BY-NC
-     is out; CC BY-SA needs a share-alike check first.
+   and cadence — and then ask for the authorization records in **one
+   consolidated question covering every chosen source and every field**.
+   Do not drip-feed follow-up questions field by field. Ask, in a single
+   message, for each chosen source: authorization type (`own`,
+   `creator`, or `license`); who granted it (or the exact license and
+   licensor); date granted/recorded/verified; scope, explicitly
+   covering **republication and monetization on Rumble** for creator
+   authorization (catalog vs new videos only, term, territory,
+   revocation) or commercial reuse for a license; where the proof
+   lives; and any conditions (for example, required description text or
+   a link to the official YouTube channel). Also ask whether any terms
+   or date are shared across sources. If the owner explicitly says the
+   same terms and/or date apply to multiple sources, accept that single
+   answer for those sources — but still write a **complete record for
+   each source** in `config.yaml`; shared terms never become a shared
+   or partial record. This is metadata only: **never ask to see the
+   documents themselves**, and a generic proof location such as
+   "signed contract in my possession" is acceptable. For a license,
+   verify it actually applies to the videos (channel-level claims vs
+   per-video notices differ) and is compatible with monetized reuse —
+   CC BY-NC is out; CC BY-SA needs a share-alike check first. If the
+   owner does not have authorization yet, that source waits — offer to
+   draft the request to the creator; do not proceed on an expectation.
 5. **No record, no source.** A source the owner cannot document stays
    **out of `config.yaml`** (keep it on a revisitable candidate list in
    the channel notes, not in the pipeline). A bare "yes, I have
    authorization" in chat is the start of the record, not the record:
-   fill every field with the owner before the source is enabled. The
-   code enforces this — an enabled source with an incomplete record is
-   blocked, logged and reported, never silently run.
+   every field must be present before the source is enabled, even when
+   one consolidated answer supplies shared terms for several sources.
+   The code enforces this — an enabled source with an incomplete record
+   is blocked, logged and reported, never silently run.
 
 ## 3. Create the channels
 
 - Own-brand title; description written at creation naming the
   authorized source(s) prominently, with attribution exactly as the
-  authorization/license requires (templates in `templates/`). Rumble
-  has no channel-level category — category is per video at upload.
+  authorization/license requires (templates in `templates/`). If an
+  authorization record's optional `conditions` require specific
+  description text and/or a link — for example, a fan-channel notice
+  and a link to the official YouTube channel — put that text/link in
+  the Rumble channel description **verbatim** and verify it on the
+  public channel page before proceeding. Rumble has no channel-level
+  category — category is per video at upload.
 - If the desired handle/slug is taken, **stop that channel and ask the
   owner** for an alternative. Never invent a name.
 - Generate a logo + banner kit per channel (own brand, no third-party

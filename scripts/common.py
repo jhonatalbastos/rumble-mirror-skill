@@ -348,7 +348,10 @@ def build_metadata(channel: dict, item: dict, yt_meta: dict) -> dict:
 # Credit lines, own-brand naming and a creator's absence from Rumble are
 # NOT a rights basis and never substitute for this record. A bare "yes"
 # in chat does not unlock a source: who granted it, when, the scope, and
-# where the proof lives must all be recorded first. Sources without a
+# where the proof lives must all be recorded first (metadata only; the
+# proof document itself is never required). Optional `conditions`
+# records required terms, such as exact channel-description text/links.
+# Sources without a
 # complete record are skipped by the monitor, never selected by the
 # worker, refused again before download and before upload, purged from
 # the queue, and surfaced by the reporter.
@@ -398,6 +401,10 @@ def authorization_problems(source: dict) -> list[str]:
         problems.append("authorization.date missing/not an ISO date")
     if not _auth_field_ok(auth.get("proof")):
         problems.append("authorization.proof (where the proof lives) missing/placeholder")
+    if "conditions" in auth:
+        conditions = auth.get("conditions")
+        if not isinstance(conditions, str) or not _auth_field_ok(conditions):
+            problems.append("authorization.conditions must be a non-placeholder string when provided")
     scope = str(auth.get("scope") or "")
     if not _auth_field_ok(scope):
         problems.append("authorization.scope missing/placeholder")

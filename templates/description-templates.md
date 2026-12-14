@@ -34,6 +34,14 @@ New video every day.
 Own-channel mirror (the owner's own YouTube channel): say so plainly —
 `Also on YouTube: <owner channel>` — no third-party credit needed.
 
+Authorization conditions: if a source's `authorization.conditions`
+requires specific channel-description text and/or a link — for
+example, a fan-channel notice plus a link to the official YouTube
+channel — include that text/link **verbatim** in the Rumble channel
+description and verify it on the public channel page. Conditions are
+terms of the authorization, not a substitute for the authorization
+record itself.
+
 ## Per-video description (built deterministically by `build_metadata`)
 
 ```
