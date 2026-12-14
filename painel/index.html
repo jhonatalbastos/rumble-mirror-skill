@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumble Mirror — Channel Dashboard</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         margin: 0 auto; max-width: 960px; padding: 24px 16px 48px; line-height: 1.45; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .sub { opacity: .75; margin-top: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+           gap: 12px; margin: 20px 0; }
+  .card { border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+          border-radius: 12px; padding: 14px 16px; }
+  .card .num { font-size: 1.6rem; font-weight: 700; }
+  .card .lbl { opacity: .75; font-size: .85rem; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 28px; }
+  th, td { text-align: left; padding: 8px 10px;
+           border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; opacity: .75; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .note { font-size: .88rem; opacity: .8; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>Rumble Mirror — Channel Dashboard</h1>
+<p class="sub" id="updated">Loading…</p>
+
+<div class="cards">
+  <div class="card"><div class="num" id="k-published">–</div><div class="lbl">Videos published (all channels)</div></div>
+  <div class="card"><div class="num" id="k-views">–</div><div class="lbl">Views, sampled from public pages</div></div>
+  <div class="card"><div class="num" id="k-comments">–</div><div class="lbl">Audience comments</div></div>
+  <div class="card"><div class="num" id="k-earnings">–</div><div class="lbl">Earnings, last 30 days (account level)</div></div>
+</div>
+
+<h2>Channels</h2>
+<table>
+  <thead><tr>
+    <th>Channel</th><th class="num">Published</th><th class="num">Views (sample)</th>
+    <th class="num">Top video views</th><th class="num">Followers</th><th>Test window</th>
+  </tr></thead>
+  <tbody id="channels"></tbody>
+</table>
+
+<h2>Latest published</h2>
+<table>
+  <thead><tr><th>Channel</th><th>Title</th><th>Published</th></tr></thead>
+  <tbody id="latest"></tbody>
+</table>
+
+<p class="note">
+  Earnings are <strong>account-level only</strong> — Rumble provides no per-channel
+  revenue metric, so no per-channel earnings are shown or implied. View counts are
+  sampled from the public channel pages at refresh time, not official lifetime
+  totals. Cashout minimum is US$ 50 in settled earnings; ad earnings can take
+  1–180 days to be deposited and remain estimated for 15–60 days.
+</p>
+
+<script>
+const fmt = n => (n === null || n === undefined) ? "–" : Number(n).toLocaleString("en-US");
+fetch("data.json", { cache: "no-store" })
+  .then(r => r.json())
+  .then(d => {
+    document.getElementById("updated").textContent =
+      "Updated " + (d.updated_at || "—") + (d.account ? " · " + d.account : "");
+    const ch = d.channels || [];
+    document.getElementById("k-published").textContent =
+      fmt(ch.reduce((s, c) => s + (c.published || 0), 0));
+    document.getElementById("k-views").textContent =
+      fmt(ch.reduce((s, c) => s + (c.views_sample || 0), 0));
+    document.getElementById("k-comments").textContent = fmt(d.comments_total);
+    document.getElementById("k-earnings").textContent =
+      d.earnings_30d_usd === null || d.earnings_30d_usd === undefined
+        ? "–" : "US$ " + Number(d.earnings_30d_usd).toFixed(2);
+    document.getElementById("channels").innerHTML = ch.map(c => `
+      <tr>
+        <td>${c.url ? `<a href="${c.url}">${c.name}</a>` : c.name}</td>
+        <td class="num">${fmt(c.published)}</td>
+        <td class="num">${fmt(c.views_sample)}</td>
+        <td class="num">${fmt(c.top_video_views)}</td>
+        <td class="num">${fmt(c.followers)}</td>
+        <td>${c.test_window || "—"}</td>
+      </tr>`).join("");
+    document.getElementById("latest").innerHTML = (d.latest_published || []).map(v => `
+      <tr><td>${v.channel}</td>
+          <td>${v.url ? `<a href="${v.url}">${v.title}</a>` : v.title}</td>
+          <td>${(v.published_at || "").slice(0, 10)}</td></tr>`).join("");
+  })
+  .catch(e => {
+    document.getElementById("updated").textContent = "Could not load data.json: " + e;
+  });
+</script>
+</body>
+</html>

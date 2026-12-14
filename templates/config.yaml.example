@@ -1,0 +1,77 @@
+# Rumble Mirror — configuration example.
+# Copy to <install>/config.yaml and replace every placeholder.
+# Nothing new (sources, caps, channels) is added or changed without the
+# owner's explicit approval. A channel starts in validation mode
+# (enabled: false) and is only enabled after its validation posts are
+# approved, uploaded and confirmed.
+
+defaults:
+  state_db: "data/seen.db"
+  status_json: "data/status.json"
+  feed_url_template: "https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+  user_agent: "rumble-mirror-monitor/1.0"
+  # Cloudflare WARP in proxy mode: Plan A against the YouTube bot-check.
+  # If WARP cannot be installed/connected, rounds pause and report —
+  # never improvise another egress workaround.
+  use_warp: true
+  warp_proxy: "socks5h://127.0.0.1:40000"
+
+channels:
+  # --- Example A: multi-source evergreen channel -----------------------
+  # Own brand in the title. Sources passed the AVOID check (no official
+  # ACTIVE Rumble channel; a verified channel dormant 12+ months is OK
+  # and recorded; an unverified same-name account is not official).
+  - name: "Your Channel Brand"
+    niche: "finance"            # finance | explainer | news | politics | crime
+    rumble_channel: "https://rumble.com/c/c-0000000"   # canonical URL with numeric id
+    daily_cap: 1                # ceiling, not a target (evergreen: 1/day)
+    min_duration_sec: 360
+    enabled: false              # validation mode until validation posts pass
+    # Description block printed on every video (own brand here; the
+    # source creator is credited in the per-video credit line).
+    description_lines:
+      - "What this channel is about — in one plain line."
+      - "New video every day on Your Channel Brand."
+    # Fixed tags (max 15 total with title words). Include source creator
+    # names here for discovery — never in the channel title/brand.
+    tags: ["personal finance", "investing", "money"]
+    sources:
+      - name: "Source Creator One"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"  # resolve from the handle; never guess an ID
+        enabled: true
+      - name: "Source Creator Two"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
+        enabled: true
+      - name: "Source Creator Three"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
+        enabled: true
+      # Backup / AVOID example: disabled sources are purged from the
+      # queue and can never be selected or uploaded.
+      - name: "Backup Creator (disabled until checked)"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
+        enabled: false
+
+  # --- Example B: single-source channel --------------------------------
+  # Stricter AVOID rule: the source must have ZERO official Rumble
+  # presence — not even a dormant verified channel — because a
+  # single-source channel has no fallback. An exception requires the
+  # owner's explicit decision, recorded in the channel notes.
+  - name: "Your Second Brand"
+    niche: "crime"
+    rumble_channel: "https://rumble.com/c/c-0000000"
+    daily_cap: 1
+    min_duration_sec: 600
+    enabled: false
+    description_lines:
+      - "All videos originally published by Source Creator on YouTube."
+      - "What this channel is about — in one plain line."
+      - "New video every day on Your Second Brand."
+    tags: ["true crime", "source creator", "investigation"]
+    sources:
+      - name: "Source Creator"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
+        enabled: true
+      # Disabled pivot source if the main source ever has to be swapped.
+      - name: "Pivot Creator (disabled)"
+        youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
+        enabled: false

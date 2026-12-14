@@ -1,0 +1,66 @@
+# Rumble Mirror — strict ignore rules.
+# Secrets and runtime state NEVER enter git. Run a secret scan before
+# every push. Brand images stay local-only.
+
+# Browser profile + session/cookies (the Rumble login lives here)
+profile/
+**/profile/
+cookies*.json
+*cookies*.json
+session*.json
+*session*.json
+
+# Credentials / environment
+.env
+.env.*
+*.env
+credentials*
+*secret*
+*.pem
+*.key
+id_rsa*
+token*
+*token*.json
+
+# Pipeline state
+*.db
+*.sqlite
+*.sqlite3
+data/
+logs/
+*.log
+status.json
+report.json
+summary.txt
+resumo.txt
+config.yaml
+config.yaml.bak*
+
+# Downloads / media
+downloads/
+*.mkv
+*.mp4
+*.webm
+*.part
+*.ytdl
+
+# Brand images (local-only)
+identity/
+identidade/
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Python / tooling
+__pycache__/
+*.pyc
+venv/
+.venv/
+bin/
+.pytest_cache/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
