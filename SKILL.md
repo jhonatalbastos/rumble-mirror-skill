@@ -1,12 +1,16 @@
 ---
 name: rumble-mirror
-description: Set up and run own-brand Rumble channels that mirror selected YouTube creators — source research under an anti-impersonation AVOID rule, channel creation, owner-approved validation posts, then an automated RSS→download→upload pipeline on the Muse computer with a GitHub Pages dashboard and weekly supervision. No external VM, no GitHub Actions executor.
+description: Set up and run own-brand Rumble channels that mirror AUTHORIZED YouTube sources only (the owner's own channels, creators with documented authorization covering republication + monetization on Rumble, or public-domain/CC licenses compatible with commercial reuse) — criteria-based source research, a per-source authorization gate recorded before any download, channel creation, owner-approved validation posts, then an automated RSS→download→upload pipeline on the Muse computer with a GitHub Pages dashboard and weekly supervision. No external VM, no GitHub Actions executor.
 ---
 
 # Rumble Mirror — implement and operate
 
 You are setting up an automated YouTube→Rumble mirroring operation for
-your user (the **owner**). Architecture, decided up front:
+your user (the **owner**), for **authorized sources only**. The model:
+research candidate channels by criteria → present the shortlist → ask
+the owner, **per source**, whether they have authorization → only
+sources with a complete authorization record proceed. Architecture,
+decided up front:
 
 - **GitHub = showcase and memory**: this skill repo, plus the owner's
   own repo hosting the dashboard on GitHub Pages (public link) and
@@ -23,27 +27,47 @@ your user (the **owner**). Architecture, decided up front:
 
 ## Standing rules (carry these verbatim in spirit, always)
 
-1. **Nothing new without owner approval** — sources, caps, categories,
+1. **Authorization gate — the lawful model.** A source is eligible only
+   if it is (a) the owner's own channel, (b) a third-party channel with
+   **documented creator authorization covering republication AND
+   monetization on Rumble**, or (c) public domain / a Creative Commons
+   license **compatible with commercial reuse** (e.g. CC BY; never
+   CC BY-NC; check share-alike terms before using CC BY-SA). Before any
+   download, the record goes into `config.yaml`: who granted it, when,
+   the scope (including limits and revocation terms), and where the
+   proof lives. **A bare "yes" in chat without the record does NOT
+   unlock a source.** The gate is enforced in code: the monitor skips
+   unrecorded sources, the worker never selects them and refuses them
+   again before download and before upload, queued items are purged,
+   and the reporter lists them as blocked. Credit lines, own-brand
+   naming and a creator's absence from Rumble are **not** a rights
+   basis and never substitute for authorization.
+2. **Nothing new without owner approval** — sources, caps, categories,
    schedules, channels. Present, get an explicit yes, then build.
-2. **Own brand only.** Never a source creator's name or avatar as the
-   channel brand (that is impersonation and risks the whole account).
-   The creator's name goes prominently in the channel description, the
-   fixed tags, and every video's credit line.
-3. **Syndication always OFF** (YouTube/Facebook/Vimeo). Republishing
-   mirrored content back to YouTube is a near-certain strike.
-4. **License: "Rumble Player"** on every upload (60% of net player ad
-   revenue, all rights retained). Never Video Management.
-5. **No fake viewers.** No residential proxies, no view-fraud scheme of
+3. **Own brand only.** Never a third-party creator's name or avatar as
+   the channel brand (that is impersonation and risks the whole
+   account). The source is credited/attributed prominently in the
+   channel description, the fixed tags, and every video's credit line —
+   attribution is a license/authorization term to honor, not a
+   substitute for having the right.
+4. **Syndication always OFF** (YouTube/Facebook/Vimeo) unless the
+   recorded authorization explicitly covers it. Default off: it adds
+   exposure and no Rumble-player revenue.
+5. **License: "Rumble Player"** on every upload (60% of net player ad
+   revenue, all rights retained). Selecting it warrants the uploader
+   holds the necessary rights — true only because the authorization
+   gate recorded the basis first. Never Video Management.
+6. **No fake viewers.** No residential proxies, no view-fraud scheme of
    any kind. WARP proxy mode is download egress only.
-6. **Secrets never in git or chat.** Password via secure entry card;
+7. **Secrets never in git or chat.** Password via secure entry card;
    browser profile, cookies, `.env`, tokens, SQLite DBs, logs,
    downloads and brand images are never committed (strict `.gitignore`
    + secret scan before every push).
-7. **Hard confirmation.** Never claim publication without
+8. **Hard confirmation.** Never claim publication without
    content-manager or public-page evidence. Never duplicate an
    already-published item. Never verify by database title (sources
    retitle) — use the public page `og:title` or URL slug.
-8. **Report failures exactly.** Exact error, exact counts, no invented
+9. **Report failures exactly.** Exact error, exact counts, no invented
    numbers, no silent fallbacks. A failed round is reported, not hidden.
 
 ## 0. Install the pipeline
@@ -82,53 +106,85 @@ your user (the **owner**). Architecture, decided up front:
   15–60 days, cash can take ~6 months; no official RPM table; earnings
   are account-level only (no per-channel revenue metric exists).
 
-## 2. Research niches and sources (AVOID rule)
+## 2. Research candidates, then the authorization question (per source)
 
-- Pick niches with the owner first: evergreen (finance, explainer,
-  crime, health, history…) seeds from back catalog; news/politics
-  publishes fresh releases only.
-- Shortlist per channel: multi-source = **3 active sources + 1–2
-  backups**; single-source = 1 source + a disabled pivot. English,
-  steady output, proven view counts, video length compatible with the
-  channel minimum (a source whose typical video is under the minimum
-  will starve the channel — check the distribution, not the average).
-- Resolve each source's YouTube `channel_id` from its handle via
-  yt-dlp metadata. **Never guess an ID** — an unconfirmable source
-  stays disabled with a TODO.
-- **AVOID check, inside Rumble itself** (search Rumble while logged in):
-  - Multi-source: a source is out only if its official (verified)
-    Rumble channel is **active**. A verified official channel dormant
-    ~12+ months does not block — record the dormancy; if the creator
-    reactivates or complains, swap the source out. An unverified
-    same-name account is not an official channel. A fan mirror does
-    not block, but record it (a near-zero-view mirror signals a low
-    ceiling for that source on Rumble).
-  - Single-source (stricter): **zero official Rumble presence, not even
-    dormant** — the channel has no fallback. The only exception is the
-    owner's explicit decision, recorded in the channel notes (e.g. a
-    verified official channel that exists but has never posted).
-- Present the shortlist with numbers, the proposed brand name and
-  cadence, and get explicit approval before creating anything.
+The flow is fixed: **criteria-based search → shortlist presented →
+per-source authorization question → record → only then config.**
+
+1. **Criteria first, with the owner:** niche, language, activity
+   (uploads/week), proven view counts, catalog size, and video length
+   compatible with the channel minimum (a source whose typical video is
+   under the minimum will starve the channel — check the distribution,
+   not the average). Evergreen niches (finance, explainer, crime,
+   health, history…) seed from back catalog; news/politics publishes
+   fresh releases only. Start from what the owner can plausibly
+   authorize: their own channels, creators they know or can ask, and
+   public-domain/CC catalogs in the niche.
+2. **Shortlist with numbers:** multi-source = 3 active sources + 1–2
+   backups; single-source = 1 source + a disabled pivot. Resolve each
+   candidate's YouTube `channel_id` from its handle via yt-dlp
+   metadata. **Never guess an ID** — an unconfirmable candidate stays
+   off the list with a TODO.
+3. **Practical filter (secondary, NOT a rights basis):** prefer sources
+   with no official *active* Rumble channel, so the mirror does not
+   compete with the creator's own presence, and record what you find
+   inside Rumble itself (verified official channel active/dormant,
+   unverified same-name account, fan mirror and its view ceiling). A
+   creator's absence from Rumble, however complete, **never** makes
+   republication acceptable by itself — it only informs the business
+   case. If an authorized creator later launches their own Rumble
+   channel, revisit the arrangement with the owner.
+4. **Present the shortlist** — candidates, numbers, proposed brand name
+   and cadence — and then **ask the owner, per source: "Do you have
+   authorization for this one?"** Three answers are possible:
+   - **Own channel** → record type `own` (owner, date recorded, scope,
+     where ownership is evidenced).
+   - **Creator authorization** → record type `creator`: who granted
+     it, when, scope covering **republication and monetization on
+     Rumble** (catalog vs new videos only, term, territory, revocation),
+     and where the proof lives (email/message/file reference). If the
+     owner does not have it yet, the source waits — offer to draft the
+     request to the creator; do not proceed on an expectation.
+   - **License** → record type `license`: the exact license (public
+     domain, CC BY, …), licensor, date verified, scope stating
+     commercial reuse is allowed, attribution requirements, and where
+     the license notice is evidenced. Verify the license actually
+     applies to the videos (channel-level claims vs per-video notices
+     differ) and that it is compatible with monetized reuse — CC BY-NC
+     is out; CC BY-SA needs a share-alike check first.
+5. **No record, no source.** A source the owner cannot document stays
+   **out of `config.yaml`** (keep it on a revisitable candidate list in
+   the channel notes, not in the pipeline). A bare "yes, I have
+   authorization" in chat is the start of the record, not the record:
+   fill every field with the owner before the source is enabled. The
+   code enforces this — an enabled source with an incomplete record is
+   blocked, logged and reported, never silently run.
 
 ## 3. Create the channels
 
-- Own-brand title; description written at creation naming the source
-  creator(s) prominently (templates in `templates/`). Rumble has no
-  channel-level category — category is per video at upload.
+- Own-brand title; description written at creation naming the
+  authorized source(s) prominently, with attribution exactly as the
+  authorization/license requires (templates in `templates/`). Rumble
+  has no channel-level category — category is per video at upload.
 - If the desired handle/slug is taken, **stop that channel and ask the
   owner** for an alternative. Never invent a name.
-- Generate a logo + banner kit per channel (own brand, no creator
-  likeness), store under `~/workspace/rumble-mirror/identity/<channel>/`
+- Generate a logo + banner kit per channel (own brand, no third-party
+  creator likeness), store under `~/workspace/rumble-mirror/identity/<channel>/`
   (local-only, never committed), apply it, and verify each image on the
   public channel page. Descriptions must remain untouched by branding.
 - Register each channel in `config.yaml` in **validation mode**
   (`enabled: false`): niche, canonical `rumble_channel` URL with
   numeric id, `daily_cap` (evergreen 1/day; news up to 2/day — a
   ceiling, not a target), `min_duration_sec` (evergreen 360–600; news
-  ~300), `description_lines`, `tags` (creator name included), sources
-  with `enabled` flags.
-- Run `monitor.py` once: each source's current feed is recorded as
-  `seen_baseline`, so the queue starts empty — no backlog flood.
+  ~300), `description_lines`, `tags` (source name included), and
+  **only sources with a complete authorization record**, each with its
+  `authorization` block and `enabled` flag. Backups/pivots stay
+  `enabled: false` and need their own complete record before they can
+  ever be enabled.
+- Run `monitor.py` once: each authorized source's current feed is
+  recorded as `seen_baseline`, so the queue starts empty — no backlog
+  flood. If the log shows an `[auth-gate] BLOCKED` line, stop and
+  complete that record with the owner; do not work around it.
 
 ## 4. Validation before automation (mandatory)
 
@@ -188,9 +244,13 @@ Pipeline invariants (already coded; keep them):
 - Cleanup: delete the video file immediately after confirmed upload;
   failures retained at most 48h; disk guard pauses downloads below
   10 GB free.
-- AVOID enforcement: disabled sources are purged at round start and
-  asserted enabled both before download and again before upload
-  (against fresh config).
+- Authorization-gate enforcement: sources that are disabled or lack a
+  complete authorization record are purged at round start, never
+  selected, and asserted eligible both before download and again
+  before upload (against fresh config). Blocked enabled sources are
+  logged every round and listed by `reporter.py` until the owner
+  completes the record. If an authorization is revoked or expires,
+  disable the source the same day and purge its queue.
 - **Bot-check handling:** downloads use WARP in proxy mode only
   (SOCKS5 passed explicitly to yt-dlp; default route untouched). The
   bot-check is intermittent even via WARP — retry with backoff across
@@ -218,7 +278,10 @@ channel vs cap, queue/seed levels, limbo count, failures by cause
 comments received (first audience signals are worth reporting the same
 day; draft replies only from text the owner pastes — notification
 emails carry no comment text — and never post without approval),
-account earnings with staleness noted, dashboard link refreshed.
+account earnings with staleness noted, dashboard link refreshed, and
+any sources blocked by the authorization gate (what record is missing).
+Periodically re-verify records: authorizations with a term, licenses
+whose notices changed, creators who launched their own Rumble channel.
 
 At each channel's 30-day test-window end, deliver an evaluation:
 published count, sampled views (total, per video, top video), followers

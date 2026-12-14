@@ -9,6 +9,9 @@ same numbers in machine-readable form (the dashboard refresh reads it).
 
 Note: this reports what the pipeline KNOWS. Rumble earnings are
 account-level only — there is no per-channel revenue metric to report.
+Enabled sources blocked by the authorization gate (no complete record
+in config.yaml) are surfaced explicitly — they are skipped by the
+monitor and refused by the worker until the record is completed.
 """
 import json
 import shutil
@@ -70,6 +73,8 @@ def main() -> int:
         ).fetchall()
         conn.close()
 
+    auth_blocked = common.blocked_sources(cfg)
+
     usage = shutil.disk_usage(BASE)
     free_gb = usage.free / (1024 ** 3)
     total_gb = usage.total / (1024 ** 3)
@@ -83,7 +88,8 @@ def main() -> int:
         f" | today (status.json): {status.get('published_today', 0)}",
         f"Definitive failures: {counts.get('failed', 0)} | filtered out: {counts.get('skipped', 0)}",
         f"Limbo (downloaded, verification pending): {counts.get('downloaded', 0)}",
-        f"Items purged/aborted for disabled sources (last 24h): {disabled_24h}",
+        f"Items purged/aborted for disabled/unauthorized sources (last 24h): {disabled_24h}",
+        f"Enabled sources BLOCKED by authorization gate: {len(auth_blocked)}",
         f"Last worker round: {status.get('last_run', '(none)')}",
         f"Disk guard tripped: {status.get('disk_guard', False)}",
         f"Disk free: {free_gb:.1f} GB of {total_gb:.1f} GB",
@@ -92,6 +98,13 @@ def main() -> int:
     ]
     for target, new_n, base_n in queue_by_channel:
         lines.append(f"  - {target}: {new_n} new | {base_n} baseline")
+    lines += ["", "Sources blocked by missing/incomplete authorization "
+                  "(enabled but NOT monitored/downloaded/uploaded):"]
+    if auth_blocked:
+        for b in auth_blocked:
+            lines.append(f"  - {b['source']} -> {b['channel']}: {'; '.join(b['problems'])}")
+    else:
+        lines.append("  (none — every enabled source has a complete record)")
     lines += ["", "Latest published (channel | title | link):"]
     if published:
         for target, title, url, when in published:
@@ -119,6 +132,7 @@ def main() -> int:
         "published_today": status.get("published_today", 0),
         "limbo_downloaded": counts.get("downloaded", 0),
         "disabled_source_events_24h": disabled_24h,
+        "authorization_blocked": auth_blocked,
         "last_worker_run": status.get("last_run"),
         "disk_guard": status.get("disk_guard", False),
         "disk_free_gb": round(free_gb, 1),

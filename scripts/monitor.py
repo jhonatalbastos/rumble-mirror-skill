@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Rumble Mirror — source monitor.
 
-Reads the public RSS feed of every enabled source in config.yaml, records
-unseen videos in SQLite and prints a summary. Downloads NOTHING.
+Reads the public RSS feed of every ELIGIBLE source in config.yaml
+(enabled AND with a complete authorization record — see the gate in
+common.py), records unseen videos in SQLite and prints a summary.
+Downloads NOTHING. An enabled source without a complete authorization
+record is BLOCKED: its feed is not even read, and the log says why.
 
 First-round rule per source: everything already in the feed is recorded
 as state='seen_baseline', so the back catalog does not flood the queue.
@@ -68,6 +71,11 @@ def main() -> int:
             if not src.get("enabled"):
                 continue
             name = src.get("name", "?")
+            problems = common.authorization_problems(src)
+            if problems:
+                print(f"  - {name} -> {target}: BLOCKED by authorization gate "
+                      f"({'; '.join(problems)}) — feed not read, nothing queued")
+                continue
             yt_id = (src.get("youtube_channel_id") or "").strip()
             if not yt_id:
                 print(f"  - {name} -> {target}: SKIPPED (no youtube_channel_id)")

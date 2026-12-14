@@ -4,6 +4,21 @@
 # owner's explicit approval. A channel starts in validation mode
 # (enabled: false) and is only enabled after its validation posts are
 # approved, uploaded and confirmed.
+#
+# AUTHORIZATION GATE (hard rule, enforced in code): every ENABLED source
+# must carry a complete `authorization` record — one of:
+#   own     — the owner's own YouTube channel;
+#   creator — documented authorization from the creator covering
+#             republication AND monetization on Rumble;
+#   license — public domain / Creative Commons compatible with
+#             commercial reuse (e.g. CC BY; never CC BY-NC).
+# The record states who granted it, when, the scope, and where the proof
+# lives (email/message/file reference). A source without a complete
+# record is skipped by the monitor, never selected/downloaded/uploaded
+# by the worker, purged from the queue, and listed by the reporter.
+# Credit lines, own-brand naming and a creator's absence from Rumble are
+# NOT a rights basis. The placeholders below deliberately FAIL the gate:
+# copying this file verbatim runs nothing until real records replace them.
 
 defaults:
   state_db: "data/seen.db"
@@ -18,9 +33,9 @@ defaults:
 
 channels:
   # --- Example A: multi-source evergreen channel -----------------------
-  # Own brand in the title. Sources passed the AVOID check (no official
-  # ACTIVE Rumble channel; a verified channel dormant 12+ months is OK
-  # and recorded; an unverified same-name account is not official).
+  # Own brand in the title. Every source below shows a different
+  # authorization type; replace the placeholders with the real record
+  # BEFORE enabling the source.
   - name: "Your Channel Brand"
     niche: "finance"            # finance | explainer | news | politics | crime
     rumble_channel: "https://rumble.com/c/c-0000000"   # canonical URL with numeric id
@@ -28,34 +43,57 @@ channels:
     min_duration_sec: 360
     enabled: false              # validation mode until validation posts pass
     # Description block printed on every video (own brand here; the
-    # source creator is credited in the per-video credit line).
+    # source is credited/attributed in the per-video credit line).
     description_lines:
       - "What this channel is about — in one plain line."
       - "New video every day on Your Channel Brand."
-    # Fixed tags (max 15 total with title words). Include source creator
-    # names here for discovery — never in the channel title/brand.
+    # Fixed tags (max 15 total with title words). Include source names
+    # here for discovery — never a third-party creator's name in the
+    # channel title/brand.
     tags: ["personal finance", "investing", "money"]
     sources:
-      - name: "Source Creator One"
+      # Type "own": the owner's own YouTube channel.
+      - name: "TODO owner channel name"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"  # resolve from the handle; never guess an ID
         enabled: true
-      - name: "Source Creator Two"
+        authorization:
+          type: "own"
+          granted_by: "TODO owner name/handle (channel owner)"
+          date: "TODO YYYY-MM-DD the ownership was recorded"
+          scope: "TODO own channel — owner republication and monetization on Rumble"
+          proof: "TODO where ownership is evidenced (e.g. YouTube Studio access, channel about page)"
+      # Type "creator": documented authorization from the creator.
+      - name: "TODO authorized creator name"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
         enabled: true
-      - name: "Source Creator Three"
+        authorization:
+          type: "creator"
+          granted_by: "TODO creator name/handle who granted it"
+          date: "TODO YYYY-MM-DD authorization was granted"
+          scope: "TODO republication and monetization on Rumble (state any limits: catalog vs new videos, term, revocation)"
+          proof: "TODO where the proof lives (email/message/file reference)"
+      # Type "license": public domain / CC compatible with commercial reuse.
+      - name: "TODO licensed source name"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
         enabled: true
-      # Backup / AVOID example: disabled sources are purged from the
-      # queue and can never be selected or uploaded.
-      - name: "Backup Creator (disabled until checked)"
+        authorization:
+          type: "license"
+          granted_by: "TODO license name (e.g. CC BY 4.0) and licensor"
+          date: "TODO YYYY-MM-DD license was verified"
+          scope: "TODO commercial reuse allowed under the named license, with attribution"
+          proof: "TODO where the license is evidenced (video/channel license notice reference)"
+      # Backup example: disabled AND without a record. It stays out of
+      # the pipeline entirely; enabling it requires completing the
+      # authorization record first — the gate refuses it otherwise.
+      - name: "Backup Source (disabled, no authorization record yet)"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
         enabled: false
 
   # --- Example B: single-source channel --------------------------------
-  # Stricter AVOID rule: the source must have ZERO official Rumble
-  # presence — not even a dormant verified channel — because a
-  # single-source channel has no fallback. An exception requires the
-  # owner's explicit decision, recorded in the channel notes.
+  # One authorized source + a disabled pivot. Practical filter (NOT a
+  # rights basis): prefer a source with no official active Rumble
+  # channel, so the mirror does not compete with the creator's own
+  # presence — authorization is what makes republication lawful.
   - name: "Your Second Brand"
     niche: "crime"
     rumble_channel: "https://rumble.com/c/c-0000000"
@@ -63,15 +101,22 @@ channels:
     min_duration_sec: 600
     enabled: false
     description_lines:
-      - "All videos originally published by Source Creator on YouTube."
+      - "All videos originally published by TODO Source Name on YouTube, republished with authorization."
       - "What this channel is about — in one plain line."
       - "New video every day on Your Second Brand."
-    tags: ["true crime", "source creator", "investigation"]
+    tags: ["true crime", "investigation"]
     sources:
-      - name: "Source Creator"
+      - name: "TODO authorized source name"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
         enabled: true
+        authorization:
+          type: "creator"
+          granted_by: "TODO creator name/handle who granted it"
+          date: "TODO YYYY-MM-DD authorization was granted"
+          scope: "TODO republication and monetization on Rumble (state any limits)"
+          proof: "TODO where the proof lives (email/message/file reference)"
       # Disabled pivot source if the main source ever has to be swapped.
-      - name: "Pivot Creator (disabled)"
+      # Needs its own complete authorization record before enabling.
+      - name: "Pivot Source (disabled, no authorization record yet)"
         youtube_channel_id: "UCxxxxxxxxxxxxxxxxxxxxxx"
         enabled: false

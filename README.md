@@ -1,11 +1,14 @@
 # Rumble Mirror — a Muse skill
 
 A reusable method for running **own-brand Rumble channels that mirror
-selected YouTube creators**, operated end to end by your Muse: source
-research with an anti-impersonation rule, channel creation, approved
-validation posts, then an automated daily pipeline (RSS monitor →
-download → upload → confirm → delete the file) with a public dashboard
-and weekly supervision.
+authorized YouTube sources**, operated end to end by your Muse:
+criteria-based source research, a **per-source authorization gate**
+(your own channels; creators with documented authorization covering
+republication + monetization on Rumble; or public-domain / Creative
+Commons licenses compatible with commercial reuse), channel creation,
+approved validation posts, then an automated daily pipeline (RSS
+monitor → download → upload → confirm → delete the file) with a public
+dashboard and weekly supervision.
 
 This repository is the **skill**: instructions plus pipeline scripts.
 Your Muse reads `SKILL.md`, installs the scripts on its own computer,
@@ -46,28 +49,40 @@ Tell your Muse:
 It will follow `SKILL.md`: install the pipeline under
 `~/workspace/rumble-mirror`, guide your Rumble account creation/login
 (password through the secure entry card, never in chat), research
-sources under the AVOID rule, create channels with their own brand,
-show you exact preview posts for approval, upload 2 validation posts
-per channel, and only then turn on automation. You approve every new
-source, cap and channel; nothing is created or changed without you.
+candidate channels by your criteria, present the shortlist, and **ask
+you per source whether you have authorization**. Only sources with a
+complete authorization record (who granted it, when, scope, where the
+proof lives) enter the config — a bare "yes" in chat does not unlock a
+source, and the pipeline code refuses unrecorded sources. Then it
+creates channels with their own brand, shows you exact preview posts
+for approval, uploads 2 validation posts per channel, and only then
+turns on automation. You approve every new source, cap and channel;
+nothing is created or changed without you.
 
 ## The rules baked into the method
 
-- **Own brand only.** Never a source creator's name or avatar as the
-  channel brand. The creator is credited prominently in the channel
-  description, the fixed tags and every video's credit line.
-- **AVOID rule.** A source with an official *active* Rumble channel is
-  out. Multi-source channels may use a source whose verified official
-  channel has been dormant 12+ months (recorded; swap it out if the
-  creator returns or complains). Single-source channels require *zero*
-  official Rumble presence, not even dormant — exceptions only by your
-  explicit, recorded decision.
-- **Syndication always OFF** (YouTube/Facebook/Vimeo). Republishing
-  mirrored content back to YouTube is a near-certain strike, with no
-  revenue gain.
+- **Authorization gate (the lawful model).** Every enabled source
+  carries a complete record in `config.yaml`: type (`own` / `creator`
+  / `license`), who granted it, date, scope, and where the proof
+  lives. The monitor skips unrecorded sources, the worker never
+  selects/downloads/uploads them (asserted before download and again
+  before upload), queued items are purged, and the reporter lists
+  blocked sources. Credit, own-brand naming and a creator's absence
+  from Rumble are **not** a rights basis.
+- **Own brand only.** Never a third-party creator's name or avatar as
+  the channel brand. The source is credited/attributed prominently in
+  the channel description, the fixed tags and every video's credit
+  line, exactly as the authorization or license requires.
+- **Practical filter (secondary).** Prefer sources with no official
+  *active* Rumble channel so the mirror does not compete with the
+  creator's own presence. This is a business filter only — it never
+  substitutes for authorization.
+- **Syndication always OFF** (YouTube/Facebook/Vimeo) unless the
+  recorded authorization explicitly covers it.
 - **"Rumble Player" license** on every upload (60% of net ad revenue
-  collected in the player; you retain all rights). Never Video
-  Management.
+  collected in the player; you retain all rights). Selecting it
+  warrants you hold the necessary rights — the gate is what makes
+  that true. Never Video Management.
 - **No fake viewers, ever.** No residential proxies or any view-fraud
   scheme. Cloudflare WARP in proxy mode is used only as download
   egress against the YouTube bot-check.
@@ -81,12 +96,15 @@ source, cap and channel; nothing is created or changed without you.
 
 ## Honest risks — read before starting
 
-- **Copyright / account risk.** Mirroring uploads third-party videos.
-  The upload flow has you warrant that you own or license the content,
-  and Rumble can remove videos on a rights-holder complaint; punishment
-  can escalate to the whole account, all channels and earnings. The
-  AVOID rule, own-brand naming and credit lines reduce exposure; they
-  do not eliminate it. This is your decision to make with open eyes.
+- **Rights risk is managed, not zero.** The gate keeps the pipeline
+  to sources you own, are authorized for, or that are licensed for
+  commercial reuse — but scope limits, expiry/revocation, per-video
+  license differences and attribution terms are real. Read each
+  authorization/license for what it actually covers (republication
+  AND monetization on Rumble), record limits honestly, disable a
+  source the day its basis ends, and keep the proof reachable. Rumble
+  can still remove videos on a complaint; a complete record is your
+  evidence in response.
 - **YouTube bot-check is the #1 technical risk.** Downloads come from a
   datacenter IP, and YouTube blocks extraction in waves ("Sign in to
   confirm you're not a bot"). Plan A is Cloudflare WARP in proxy mode

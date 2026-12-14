@@ -447,8 +447,10 @@ def _submit_step2(page, log=print) -> None:
     exact sub-step.
 
     License note: this confirms rights/terms for the "Rumble Player"
-    option (60% of net player ad revenue, all rights retained). Never
-    select Video Management / syndication options for mirrored content."""
+    option (60% of net player ad revenue, all rights retained). The
+    worker's authorization gate has already established the rights
+    basis for this source before upload. Never select Video Management
+    / syndication options."""
     for cid in ("#crights", "#cterms"):
         loc = page.locator(cid)
         if loc.count() == 0:

@@ -1,7 +1,10 @@
 # Dashboard (painel) — GitHub Pages spec
 
 The dashboard is the public showcase of the hybrid design: **GitHub hosts
-the page, the implementer's Muse computer does all the work.** No
+the page, the implementer's Muse computer does all the work.** The
+channels it lists mirror authorized sources only (own channels,
+documented creator authorization, or commercial-reuse licenses —
+recorded per source in the pipeline config; see `SKILL.md`). No
 GitHub Actions executor — running the pipeline on Actions risks account
 suspension (Actions terms are for CI/CD of the repo's own software) and
 its datacenter IPs make the YouTube bot-check worse. GitHub's job here

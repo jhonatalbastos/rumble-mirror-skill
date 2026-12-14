@@ -19,7 +19,7 @@ import shutil
 import sqlite3
 import subprocess
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import yaml
@@ -327,11 +327,131 @@ def build_metadata(channel: dict, item: dict, yt_meta: dict) -> dict:
         "category": channel.get("category") or CATEGORY_BY_NICHE.get(niche, ""),
         # License option: always "Rumble Player" (60% of net ad revenue
         # collected in the player; the uploader retains all rights).
-        # Never Video Management (exclusive rights management/syndication).
+        # Selecting it warrants the uploader holds the necessary rights —
+        # which is exactly what the authorization gate records before any
+        # source reaches this point. Never Video Management.
         "license": "Rumble Player",
         "rumble_channel_url": channel.get("rumble_channel", ""),
         "channel_name": channel.get("name", ""),
     }
+
+
+# ------------------------------------------------------ authorization gate
+# LAWFUL MODEL (hard gate, enforced in code): a source may be monitored,
+# downloaded or uploaded ONLY with a complete authorization record in
+# config.yaml. Eligible bases, and only these:
+#   own     — the owner's own YouTube channel;
+#   creator — documented authorization from the creator covering
+#             republication AND monetization on Rumble;
+#   license — public domain or a Creative Commons license compatible
+#             with commercial reuse (e.g. CC BY; NOT CC BY-NC).
+# Credit lines, own-brand naming and a creator's absence from Rumble are
+# NOT a rights basis and never substitute for this record. A bare "yes"
+# in chat does not unlock a source: who granted it, when, the scope, and
+# where the proof lives must all be recorded first. Sources without a
+# complete record are skipped by the monitor, never selected by the
+# worker, refused again before download and before upload, purged from
+# the queue, and surfaced by the reporter.
+
+AUTH_TYPES = {"own", "creator", "license"}
+_PLACEHOLDER_RE = re.compile(
+    r"(todo|placeholder|xxxx|<[^>]*>|example\.com|change[- ]?me)",
+    re.IGNORECASE,
+)
+
+
+def _auth_field_ok(value) -> bool:
+    """A record field counts only if present, non-trivial, and not a
+    template placeholder."""
+    if value is None:
+        return False
+    text = str(value).strip()
+    return len(text) >= 3 and not _PLACEHOLDER_RE.search(text)
+
+
+def _auth_date_ok(value) -> bool:
+    if isinstance(value, (date, datetime)):
+        return True
+    if not _auth_field_ok(value):
+        return False
+    try:
+        date.fromisoformat(str(value).strip()[:10])
+        return True
+    except ValueError:
+        return False
+
+
+def authorization_problems(source: dict) -> list[str]:
+    """Why this source's authorization record is incomplete ([] = the
+    gate passes). Scope wording is checked so a vague record cannot
+    unlock republication + monetization by accident."""
+    auth = source.get("authorization")
+    if not isinstance(auth, dict) or not auth:
+        return ["no authorization record"]
+    problems = []
+    atype = str(auth.get("type") or "").strip().lower()
+    if atype not in AUTH_TYPES:
+        problems.append("authorization.type must be own|creator|license")
+    if not _auth_field_ok(auth.get("granted_by")):
+        problems.append("authorization.granted_by missing/placeholder")
+    if not _auth_date_ok(auth.get("date")):
+        problems.append("authorization.date missing/not an ISO date")
+    if not _auth_field_ok(auth.get("proof")):
+        problems.append("authorization.proof (where the proof lives) missing/placeholder")
+    scope = str(auth.get("scope") or "")
+    if not _auth_field_ok(scope):
+        problems.append("authorization.scope missing/placeholder")
+    else:
+        low = scope.lower()
+        if atype == "creator":
+            if "rumble" not in low:
+                problems.append("authorization.scope must name Rumble")
+            if not re.search(r"republish|republication|repost|mirror|distribut", low):
+                problems.append("authorization.scope must cover republication")
+            if not re.search(r"monet|revenue|commercial", low):
+                problems.append("authorization.scope must cover monetization")
+        elif atype == "license":
+            if not re.search(r"commercial|monet|revenue", low):
+                problems.append("authorization.scope must state commercial reuse is allowed")
+            if re.search(r"\bnc\b|non-?commercial", low) and "not" not in low:
+                problems.append("non-commercial licenses are not compatible with monetized reuse")
+        elif atype == "own":
+            if not re.search(r"own|owner|mine|my channel", low):
+                problems.append("authorization.scope must state it is the owner's own channel")
+    return problems
+
+
+def source_authorized(source: dict) -> bool:
+    return not authorization_problems(source)
+
+
+def blocked_sources(cfg: dict) -> list[dict]:
+    """Enabled sources the authorization gate is currently blocking:
+    [{channel, source, problems}]. Disabled sources are not listed —
+    a disabled backup without a record is normal; enabling it is what
+    requires the record."""
+    blocked = []
+    for channel in cfg.get("channels", []):
+        for src in channel.get("sources", []):
+            if not src.get("enabled"):
+                continue
+            problems = authorization_problems(src)
+            if problems:
+                blocked.append({
+                    "channel": channel.get("name"),
+                    "source": src.get("name"),
+                    "problems": problems,
+                })
+    return blocked
+
+
+def log_blocked_sources(cfg: dict, log=print) -> list[dict]:
+    blocked = blocked_sources(cfg)
+    for b in blocked:
+        log(f"[auth-gate] BLOCKED {b['source']} -> {b['channel']}: "
+            f"{'; '.join(b['problems'])} — source skipped until a complete "
+            f"authorization record is in config.yaml")
+    return blocked
 
 
 # -------------------------------------------------------------- selection
@@ -339,13 +459,38 @@ def enabled_source_names(channel: dict) -> list[str]:
     return [s.get("name") for s in channel.get("sources", []) if s.get("enabled")]
 
 
+def eligible_source_names(channel: dict) -> list[str]:
+    """Enabled AND authorized — the only sources the pipeline may touch."""
+    return [s.get("name") for s in channel.get("sources", [])
+            if s.get("enabled") and source_authorized(s)]
+
+
 def source_enabled(channel: dict, source_name: str | None) -> bool:
     """True only if the source is in the channel config AND enabled.
-    A source absent from the config counts as disabled (AVOID rule)."""
+    A source absent from the config counts as disabled."""
     for s in channel.get("sources", []):
         if s.get("name") == source_name:
             return bool(s.get("enabled"))
     return False
+
+
+def source_block_reason(channel: dict, source_name: str | None) -> str | None:
+    """None when the source may proceed (present, enabled, authorized);
+    otherwise the exact reason it is refused."""
+    for s in channel.get("sources", []):
+        if s.get("name") == source_name:
+            if not s.get("enabled"):
+                return f"source disabled in config: {source_name}"
+            problems = authorization_problems(s)
+            if problems:
+                return (f"authorization gate: {source_name} has no complete "
+                        f"authorization record ({'; '.join(problems)})")
+            return None
+    return f"source not in config: {source_name}"
+
+
+def source_eligible(channel: dict, source_name: str | None) -> bool:
+    return source_block_reason(channel, source_name) is None
 
 
 def record_disabled_event(conn: sqlite3.Connection, channel_name: str,
@@ -368,14 +513,15 @@ def disabled_source_events_last_24h(conn: sqlite3.Connection) -> int:
 
 
 def purge_disabled_sources(conn: sqlite3.Connection, cfg: dict, log=print) -> dict:
-    """PURGE (AVOID-rule defense): delete every baseline/queued item whose
-    source is DISABLED in the config — such an item must never be selected
+    """PURGE (authorization-gate + disabled-source defense): delete every
+    baseline/queued item whose source is DISABLED in the config or lacks
+    a complete authorization record — such an item must never be selected
     or published. Each removal is recorded in disabled_source_events.
     Returns {(channel, source): removed}."""
     removed: dict[tuple[str, str], int] = {}
     for channel in cfg.get("channels", []):
         for src in channel.get("sources", []):
-            if src.get("enabled"):
+            if src.get("enabled") and source_authorized(src):
                 continue
             src_name = src.get("name")
             rows = conn.execute(
@@ -392,8 +538,10 @@ def purge_disabled_sources(conn: sqlite3.Connection, cfg: dict, log=print) -> di
                 conn.execute("DELETE FROM videos WHERE video_id = ?", (item["video_id"],))
             if rows:
                 removed[(channel["name"], src_name)] = len(rows)
+                why = ("disabled source" if not src.get("enabled")
+                       else "source without a complete authorization record")
                 log(f"[purge] {channel['name']} / {src_name}: {len(rows)} item(s) "
-                    f"from a disabled source removed from the DB")
+                    f"from a {why} removed from the DB")
     conn.commit()
     return removed
 
@@ -439,14 +587,15 @@ def select_next(conn: sqlite3.Connection, channel: dict,
                 exclude_ids: tuple | list = ()) -> dict | None:
     """Next item for the channel: 'new' queue first (oldest first); with no
     fresh release, an evergreen channel seeds from the baseline back
-    catalog (newest first). Only ENABLED sources are considered (AVOID
-    rule). Items in state 'downloaded' are NEVER reselected — a downloaded
+    catalog (newest first). Only ELIGIBLE sources are considered (enabled
+    AND with a complete authorization record — the gate). Items in state
+    'downloaded' are NEVER reselected — a downloaded
     item may already be live on Rumble with verification pending, and
     reselecting it risks a duplicate upload. Limbo items are reconciled
     against the content manager / public page, never blindly re-uploaded.
     Returns a dict or None."""
     name = channel["name"]
-    enabled = enabled_source_names(channel)
+    enabled = eligible_source_names(channel)
     if not enabled:
         return None
     ph = ",".join("?" for _ in enabled)

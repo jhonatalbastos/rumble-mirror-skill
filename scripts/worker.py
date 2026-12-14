@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Rumble Mirror — worker.
 
+Authorization gate first: only sources with a complete authorization
+record in config.yaml (own channel / documented creator authorization
+covering republication + monetization on Rumble / commercial-reuse
+license) are ever selected, downloaded or uploaded. The gate is
+asserted before download and again before upload against fresh config;
+a source whose record is missing or incomplete is refused with the
+exact reason logged. See common.authorization_problems.
+
 Processes the monitor's queue respecting: per-channel daily cap (the cap
 counts every upload that generated a Rumble URL — see
 common.published_today), hard filters (no Shorts, no unfinished
@@ -152,6 +160,7 @@ def preview(channel_name: str, count: int = 1) -> int:
         log(f"[preview] channel not found in config: {channel_name!r}")
         return 2
     conn = common.connect_db(CFG)
+    common.log_blocked_sources(CFG, log=log)
     common.purge_disabled_sources(conn, CFG, log=log)
     if not common.select_next(conn, channel):
         log(f"[preview] no queued/seed item for {channel_name}")
@@ -240,11 +249,13 @@ def preview(channel_name: str, count: int = 1) -> int:
 
 
 # ------------------------------------------------------------- normal round
-def _abort_disabled_source(conn, channel: dict, item: dict) -> str:
-    """Abort the item because its source is disabled in config (AVOID
-    rule): mark 'skipped' with the recorded reason and log the event."""
+def _abort_ineligible_source(conn, channel: dict, item: dict) -> str:
+    """Abort the item because its source is not eligible (disabled, absent
+    from config, or blocked by the authorization gate): mark 'skipped'
+    with the recorded reason and log the event."""
     vid = item["video_id"]
-    reason = f"source disabled in config (AVOID rule): {item.get('source_name')}"
+    reason = (common.source_block_reason(channel, item.get("source_name"))
+              or f"source not eligible: {item.get('source_name')}")
     conn.execute(
         "UPDATE videos SET state = 'skipped', fail_reason = ? WHERE video_id = ?",
         (reason, vid),
@@ -291,9 +302,10 @@ def process_item(conn, channel: dict, item: dict) -> str:
     public page. The fail_reason carries the Rumble URL when one was
     generated, so the daily cap counts it."""
     vid = item["video_id"]
-    # ASSERT 1 (before extract/download): source must be enabled.
-    if not common.source_enabled(channel, item.get("source_name")):
-        return _abort_disabled_source(conn, channel, item)
+    # ASSERT 1 (before extract/download): source must be eligible —
+    # enabled AND with a complete authorization record.
+    if not common.source_eligible(channel, item.get("source_name")):
+        return _abort_ineligible_source(conn, channel, item)
     attempts = int(item.get("attempts") or 0) + 1
     conn.execute(
         "UPDATE videos SET attempts = ?, last_attempt_at = ?, seed = ? WHERE video_id = ?",
@@ -339,11 +351,12 @@ def process_item(conn, channel: dict, item: dict) -> str:
     conn.commit()
     item = dict(conn.execute("SELECT * FROM videos WHERE video_id = ?", (vid,)).fetchone())
     # ASSERT 2 (before upload): re-check the source against FRESH config —
-    # if it was disabled after the download, the item does not go up at
-    # all (the file is retained and leaves in the 48h cleanup).
+    # if it was disabled or its authorization record was removed after the
+    # download, the item does not go up at all (the file is retained and
+    # leaves in the 48h cleanup).
     fresh_channel = common.channel_by_name(common.load_config(), channel["name"]) or channel
-    if not common.source_enabled(fresh_channel, item.get("source_name")):
-        return _abort_disabled_source(conn, channel, item)
+    if not common.source_eligible(fresh_channel, item.get("source_name")):
+        return _abort_ineligible_source(conn, fresh_channel, item)
     try:
         meta = _approved_metadata(item, channel, meta_yt)
     except Exception as exc:
@@ -426,6 +439,7 @@ def run() -> int:
     CFG = common.load_config()
     conn = common.connect_db(CFG)
     log(f"[worker] round {common.now_iso()}")
+    common.log_blocked_sources(CFG, log=log)
     purged = common.purge_disabled_sources(conn, CFG, log=log)
     if purged:
         log(f"[worker] disabled-source purge: "
@@ -472,6 +486,7 @@ def upload_next(channel_name: str, count: int = 2) -> int:
         log(f"[validate] channel not found in config: {channel_name!r}")
         return 2
     conn = common.connect_db(CFG)
+    common.log_blocked_sources(CFG, log=log)
     common.purge_disabled_sources(conn, CFG, log=log)
     # Validation target: `count` uploads in this run, on top of whatever
     # already went up today (cap counting includes them afterwards).

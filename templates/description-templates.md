@@ -1,11 +1,17 @@
 # Description, credit-line and metadata templates
 
-The naming rule that shapes everything below: **the source creator's name
-never appears in the channel title or brand.** It appears prominently in
-(1) the channel description, (2) the channel's fixed tags, and (3) the
-credit line of every video. The channel is an own-brand channel that
-credits its source; it never impersonates the creator (no creator name,
-no creator avatar/logo as the channel brand).
+Two rules shape everything below. First, **only authorized sources are
+mirrored** — the owner's own channels, creators with documented
+authorization covering republication + monetization on Rumble, or
+public-domain/CC licenses compatible with commercial reuse, recorded
+per source in `config.yaml` before any download. Credit and attribution
+honor the authorization/license terms; they never substitute for
+having the right. Second, **a third-party creator's name never appears
+in the channel title or brand.** It appears prominently in (1) the
+channel description, (2) the channel's fixed tags, and (3) the credit
+line of every video. The channel is an own-brand channel that credits
+its source; it never impersonates the creator (no creator name, no
+creator avatar/logo as the channel brand).
 
 ## Channel description (set at creation, on Rumble)
 
@@ -16,13 +22,17 @@ Multi-source channel:
 explained daily. New video every day.
 ```
 
-Single-source channel (creator named up front):
+Single-source channel (source named up front; state the basis):
 
 ```
-All videos originally published by <Source Creator> on YouTube.
+All videos originally published by <Source Creator> on YouTube,
+republished with authorization.   <!-- or: under <license name> -->
 <Channel Brand> <niche promise in one line> — <topics>, every day.
 New video every day.
 ```
+
+Own-channel mirror (the owner's own YouTube channel): say so plainly —
+`Also on YouTube: <owner channel>` — no third-party credit needed.
 
 ## Per-video description (built deterministically by `build_metadata`)
 
@@ -36,7 +46,10 @@ Originally published by <Source Creator> on YouTube: https://www.youtube.com/wat
 
 - Title: the original title, whitespace-normalized, max 100 chars.
   Maximum fidelity to the source title — do not rewrite it.
-- Credit line: always present, exactly as above.
+- Credit/attribution line: always present, exactly as above, plus any
+  attribution the license requires (license name/link for CC sources).
+  If an authorization specifies exact credit wording, that wording wins
+  and goes into the channel's `description_lines`.
 - Excerpt: `clean_excerpt()` strips every URL and every promo line
   (subscribe/follow, sponsor/merch/patreon/affiliate, discount codes,
   phone numbers, cross-promo) and cuts at the last sentence boundary
@@ -50,7 +63,8 @@ Originally published by <Source Creator> on YouTube: https://www.youtube.com/wat
   News/politics → News, Crime → Entertainment. The uploader selects by
   stable `data-value`, never by the localized label.
 - License: **Rumble Player** (60% of net ad revenue collected in the
-  player; all rights retained). Never Video Management.
+  player; all rights retained) — selectable only because the source's
+  authorization record establishes the rights. Never Video Management.
 
 ## Preview block (shown to the owner before any upload)
 
