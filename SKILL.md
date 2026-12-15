@@ -81,9 +81,23 @@ decided up front:
    WARP package (`warp-cli`) — Plan A against the YouTube bot-check.
    If the environment refuses it, record that honestly: bot-check
    rounds will pause and report instead of improvising.
-3. Optional: `deno` as yt-dlp's JS runtime (some formats need it);
-   optional local FlareSolverr (`FLARESOLVERR_URL`) as Plan B for
-   Cloudflare challenges. Headed-under-Xvfb is Plan A for uploads.
+3. Optional: `deno` as yt-dlp's JS runtime (some formats need it).
+4. **FlareSolverr — Plan B for accessing Rumble through Cloudflare.**
+   Headed Chromium under Xvfb is Plan A (it resolves the Turnstile on
+   `upload.php`), but if Cloudflare still blocks Rumble access or
+   public-page verification, run a local FlareSolverr instance and
+   point the pipeline at it:
+   - Start it locally, e.g. Docker:
+     `docker run -d --name flaresolverr -p 8191:8191 ghcr.io/flaresolverr/flaresolverr:latest`
+     (any local install exposing the same API works).
+   - Set `FLARESOLVERR_URL=http://127.0.0.1:8191/v1` in the pipeline
+     environment (cron jobs included).
+   - With that set, `uploader.py` uses FlareSolverr to obtain fresh
+     `cf_clearance` cookies and to fetch Rumble pages through the
+     challenge when direct access is blocked. Keep the instance
+     local-only — never expose its port publicly.
+   - If FlareSolverr is unavailable and Cloudflare keeps blocking,
+     pause and report the exact error; do not improvise other bypasses.
 
 ## 1. Rumble account (owner present)
 
