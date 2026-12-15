@@ -180,7 +180,9 @@ per-source authorization question → record → only then config.**
   category — category is per video at upload.
 - If the desired handle/slug is taken, **stop that channel and ask the
   owner** for an alternative. Never invent a name.
-- Generate a logo + banner kit per channel (own brand, no third-party
+- **Every created channel must receive its own visual identity before
+  activation** — no channel goes live with default or blank branding.
+  Generate a logo + banner kit per channel (own brand, no third-party
   creator likeness), store under `~/workspace/rumble-mirror/identity/<channel>/`
   (local-only, never committed), apply it, and verify each image on the
   public channel page. Descriptions must remain untouched by branding.
@@ -256,6 +258,21 @@ Pipeline invariants (already coded; keep them):
 - Cleanup: delete the video file immediately after confirmed upload;
   failures retained at most 48h; disk guard pauses downloads below
   10 GB free.
+- **Video staging via Muse storage:** when the upload runs through the
+  Muse browser instead of the local uploader (browser session not on
+  the pipeline computer), stage the approved video file in Muse's
+  built-in file storage and generate a temporary, expiring link; the
+  browser logged into Rumble downloads from that link and uploads to
+  the channel at the original approved quality — no compression or
+  re-encode. Cautions: anyone holding the link can access the file
+  until it expires, so generate it only for the upload window with the
+  shortest expiry available, never publish it, and let it expire (or
+  delete the staged file) right after the upload is confirmed. Host
+  files only with the owner's approval of the files and the service.
+  External free file hosts are a worse fallback — size limits usually
+  sit below large video files and privacy is weaker — and also need
+  the owner's explicit approval. When the uploader runs on the same
+  computer as the download, skip staging and upload the local file.
 - Authorization-gate enforcement: sources that are disabled or lack a
   complete authorization record are purged at round start, never
   selected, and asserted eligible both before download and again
