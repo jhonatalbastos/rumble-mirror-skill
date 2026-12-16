@@ -13,7 +13,9 @@ dashboard and weekly supervision.
 This repository is the **skill**: instructions plus pipeline scripts.
 Your Muse reads `SKILL.md`, installs the scripts on its own computer,
 guides your Rumble account setup, and runs the operation. No external
-VM is needed.
+VM is needed; an optional free VM can help with download/compression
+only (its datacenter IP may get HTTP 403 from Rumble, so it does not
+upload).
 
 ## Architecture (hybrid: GitHub showcase + Muse executor)
 
@@ -21,8 +23,13 @@ VM is needed.
   skill. Your own repo hosts the dashboard on GitHub Pages (public
   link) and can version your config/state.
 - **Your Muse computer = executor.** The pipeline (monitor, worker,
-  uploader, reporter) runs where your Rumble session lives, scheduled
-  by Muse crons ~4×/day, supervised weekly in chat.
+  uploader, reporter) runs on the Muse computer, scheduled by Muse
+  crons and supervised weekly in chat. The upload route that works in
+  practice is the **logged-in browser with a compressed file**
+  (~100 MB practical ceiling; 720p when it fits, else 854×480) —
+  pipeline-host and free-VM networks can get HTTP 403 from Rumble.
+  Temporary-link staging through Muse storage is must-validate-first,
+  not the default: it failed in practice with real-size files.
 - **Deliberately NOT GitHub Actions.** Running the pipeline on Actions
   risks account suspension (its terms cover CI/CD of the repo's own
   software, not a general-purpose cron), its datacenter IPs make the
@@ -31,8 +38,8 @@ VM is needed.
 
 ```
 YouTube sources ──RSS──▶ monitor ──▶ SQLite queue ──▶ worker
-                                                        │ download (yt-dlp, WARP proxy)
-                                                        │ upload (Playwright, headed)
+                                                        │ download (yt-dlp, WARP proxy, sequential)
+                                                        │ compress (~100 MB) → upload via logged-in browser
                                                         ▼
                                               Rumble channels (own brand)
                                                         │ confirm via content manager
@@ -56,8 +63,12 @@ proof lives) enter the config — a bare "yes" in chat does not unlock a
 source, and the pipeline code refuses unrecorded sources. Then it
 creates channels with their own brand, shows you exact preview posts
 for approval, uploads 2 validation posts per channel, and only then
-turns on automation. You approve every new source, cap and channel;
-nothing is created or changed without you.
+turns on automation. After validation you may approve **full
+automation** once — rounds every 12h, cap 2/day/channel, newest first
+plus back catalog, standard metadata, anti-duplication checks, and
+reports only when something is stuck (verification loop, persistent
+bot-check, session expiring). You still approve every new source, cap
+and channel; nothing is created or changed without you.
 
 ## The rules baked into the method
 
@@ -86,6 +97,17 @@ nothing is created or changed without you.
 - **No fake viewers, ever.** No residential proxies or any view-fraud
   scheme. Cloudflare WARP in proxy mode is used only as download
   egress against the YouTube bot-check.
+- **Verification blocks: pause first, solver as alternative.** If
+  Rumble falls into a human-verification/Cloudflare loop, the primary
+  route is to pause the round, preserve files and queue, retry hours
+  later (it eases on its own) or resolve it in the live browser. A
+  local FlareSolverr instance is the documented alternative method if
+  the primary route keeps failing; the long-term official route is a
+  Simple Upload API token requested from Rumble.
+- **One true queue across routes.** Uploads done outside the pipeline
+  get their URL registered in the queue immediately, and the queue is
+  reconciled against the public pages before every batch or retry —
+  that is what prevents republishing live videos.
 - **Cleanup:** the video file is deleted immediately after a confirmed
   upload; failures are kept at most 48 hours; a disk guard pauses
   downloads below 10 GB free.
@@ -119,9 +141,17 @@ nothing is created or changed without you.
   level only. Per-channel judgment uses published counts, sampled
   public views, followers and comments — never an invented revenue
   split.
+- **Upload networks can be blocked.** Datacenter IPs (pipeline hosts,
+  free VMs) can get HTTP 403 from Rumble, and temporary-link staging
+  failed in practice with real-size files. The working route is the
+  logged-in browser with a compressed file (~100 MB ceiling); quality
+  below the approved one is always your decision, never silent.
+  Human-verification loops happen too: pause, preserve, retry later
+  (local FlareSolverr is the alternative method).
 - **Session expiry.** The Rumble login session lasts roughly 30 days;
   renewal needs you to log in again. The skill checks expiry weekly
-  and warns before it lapses.
+  and warns about a week before it lapses. Browser and uploader
+  profiles are distinct — logging in one does not log in the other.
 - **Muse VM replacement.** Muse's computer is replaced on runtime
   updates: processes stop, the home directory persists. Everything
   lives under `~/workspace`, scheduling is via Muse crons, and a
@@ -142,5 +172,7 @@ painel/                   GitHub Pages dashboard (index.html + data.json + spec)
 A Muse account (its computer runs the pipeline), a Rumble account, and
 a GitHub account for the dashboard repo. System tools: Python 3,
 ffmpeg/ffprobe, Xvfb, curl; Cloudflare WARP (`warp-cli`) strongly
-recommended. `scripts/setup.sh` installs the Python side and reports
-what is missing.
+recommended; optional local FlareSolverr (alternative method for
+Cloudflare blocks) and an optional free VM for download/compression
+only. `scripts/setup.sh` installs the Python side and reports what is
+missing.
