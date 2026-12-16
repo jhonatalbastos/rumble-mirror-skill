@@ -1,21 +1,26 @@
 # Rumble Mirror — a Muse skill
 
 A reusable method for running **own-brand Rumble channels that mirror
-authorized YouTube sources**, operated end to end by your Muse:
-criteria-based source research, a **per-source authorization gate**
-(your own channels; creators with documented authorization covering
-republication + monetization on Rumble; or public-domain / Creative
-Commons licenses compatible with commercial reuse), channel creation,
-approved validation posts, then an automated daily pipeline (RSS
-monitor → download → upload → confirm → delete the file) with a public
-dashboard and weekly supervision.
+authorized YouTube sources**, operated end to end by your Muse —
+written for someone starting from zero: a new computer, Muse just
+installed, no Rumble or cloud account yet. It includes guided Rumble
+account creation, guided Oracle Cloud Free Tier VM setup, intake
+questions (how many channels, posting frequency, theme, language),
+criteria-based source research with an easy **0–10 potential score**
+per candidate, a **per-source authorization gate** (your own channels;
+creators with documented authorization covering republication +
+monetization on Rumble; or public-domain / Creative Commons licenses
+compatible with commercial reuse), channel creation, approved
+validation posts, then an automated daily pipeline (RSS monitor →
+download → upload → confirm → delete the file) with a public dashboard
+and weekly supervision.
 
 This repository is the **skill**: instructions plus pipeline scripts.
 Your Muse reads `SKILL.md`, installs the scripts on its own computer,
-guides your Rumble account setup, and runs the operation. No external
-VM is needed; an optional free VM can help with download/compression
-only (its datacenter IP may get HTTP 403 from Rumble, so it does not
-upload).
+walks you through creating your Rumble account and an Oracle Cloud
+Free Tier VM (`VM.Standard.E2.1.Micro`, 1 CPU / 1 GB RAM, default
+storage — download/compression only, since its datacenter IP may get
+HTTP 403 from Rumble), and runs the operation.
 
 ## Architecture (hybrid: GitHub showcase + Muse executor)
 
@@ -30,6 +35,15 @@ upload).
   pipeline-host and free-VM networks can get HTTP 403 from Rumble.
   Temporary-link staging through Muse storage is must-validate-first,
   not the default: it failed in practice with real-size files.
+- **Oracle Cloud Free Tier VM = download/compression helper.** The
+  standard setup guides you through creating one
+  (`VM.Standard.E2.1.Micro`, 1 CPU / 1 GB RAM, default storage),
+  including the parts beginners trip on: Oracle may ask for a payment
+  card for identity verification even on the free tier (you enter it
+  personally on Oracle's site, never in chat), the SSH key must be
+  decided before creation because Oracle does not let you change it
+  later, free capacity is intermittent, and 1 GB RAM means swap is
+  mandatory and downloads/compression run strictly one file at a time.
 - **Deliberately NOT GitHub Actions.** Running the pipeline on Actions
   risks account suspension (its terms cover CI/CD of the repo's own
   software, not a general-purpose cron), its datacenter IPs make the
@@ -53,22 +67,32 @@ Tell your Muse:
 
 > Implement the skill at github.com/<owner>/<this-repo>
 
-It will follow `SKILL.md`: install the pipeline under
-`~/workspace/rumble-mirror`, guide your Rumble account creation/login
-(password through the secure entry card, never in chat), research
-candidate channels by your criteria, present the shortlist, and **ask
-you per source whether you have authorization**. Only sources with a
-complete authorization record (who granted it, when, scope, where the
-proof lives) enter the config — a bare "yes" in chat does not unlock a
+It will follow `SKILL.md`, assuming you are starting from zero:
+install the pipeline under `~/workspace/rumble-mirror`, guide your
+Rumble account creation step by step (password through the secure
+entry card, never in chat; syndication verified OFF), guide the
+Oracle Cloud Free Tier VM creation, then ask the **intake questions**
+— how many channels you want to bring from YouTube to Rumble, posting
+frequency per channel, theme/niche (or open to suggestions), language
+and audience, and your starting point for sources. From your answers
+it researches candidate channels and presents a shortlist **ranked by
+a 0–10 potential score** (niche fit and estimated RPM, source size and
+momentum, cadence fit, length/format, competition on Rumble, and how
+feasible authorization is), each with a one-line rationale — scores
+and RPM figures are estimates, never promises. Then it **asks you per
+source whether you have authorization**. Only sources with a complete
+authorization record (who granted it, when, scope, where the proof
+lives) enter the config — a bare "yes" in chat does not unlock a
 source, and the pipeline code refuses unrecorded sources. Then it
-creates channels with their own brand, shows you exact preview posts
-for approval, uploads 2 validation posts per channel, and only then
-turns on automation. After validation you may approve **full
-automation** once — rounds every 12h, cap 2/day/channel, newest first
-plus back catalog, standard metadata, anti-duplication checks, and
-reports only when something is stuck (verification loop, persistent
-bot-check, session expiring). You still approve every new source, cap
-and channel; nothing is created or changed without you.
+creates channels with their own brand and visual identity, shows you
+exact preview posts for approval, uploads 2 validation posts per
+channel, and only then turns on automation. After validation you may
+approve **full automation** once — rounds every 12h, cap 2/day/channel
+(or the frequency you chose at intake), newest first plus back
+catalog, standard metadata, anti-duplication checks, and reports only
+when something is stuck (verification loop, persistent bot-check,
+session expiring). You still approve every new source, cap and
+channel; nothing is created or changed without you.
 
 ## The rules baked into the method
 
@@ -169,10 +193,13 @@ painel/                   GitHub Pages dashboard (index.html + data.json + spec)
 
 ## Requirements
 
-A Muse account (its computer runs the pipeline), a Rumble account, and
-a GitHub account for the dashboard repo. System tools: Python 3,
+A Muse account (its computer runs the pipeline). The setup guides you
+through creating the rest: a Rumble account, an Oracle Cloud Free Tier
+account and VM (`VM.Standard.E2.1.Micro`, 1 CPU / 1 GB RAM, default
+storage; Oracle may request a payment card for identity verification
+even on the free tier — you enter it personally, never in chat), and a
+GitHub account for the dashboard repo. System tools: Python 3,
 ffmpeg/ffprobe, Xvfb, curl; Cloudflare WARP (`warp-cli`) strongly
 recommended; optional local FlareSolverr (alternative method for
-Cloudflare blocks) and an optional free VM for download/compression
-only. `scripts/setup.sh` installs the Python side and reports what is
-missing.
+Cloudflare blocks). `scripts/setup.sh` installs the Python side and
+reports what is missing.

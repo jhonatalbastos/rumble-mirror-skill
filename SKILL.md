@@ -1,16 +1,20 @@
 ---
 name: rumble-mirror
-description: Set up and run own-brand Rumble channels that mirror AUTHORIZED YouTube sources only (the owner's own channels, creators with documented authorization covering republication + monetization on Rumble, or public-domain/CC licenses compatible with commercial reuse) — criteria-based source research, a per-source authorization gate recorded before any download, channel creation, owner-approved validation posts, then an automated RSS→download→upload pipeline on the Muse computer (optional free VM for download/compression only; upload via the logged-in browser with a compressed file) with a GitHub Pages dashboard and weekly supervision. No GitHub Actions executor.
+description: Beginner-friendly setup and operation of own-brand Rumble channels that mirror AUTHORIZED YouTube sources only (the owner's own channels, creators with documented authorization covering republication + monetization on Rumble, or public-domain/CC licenses compatible with commercial reuse) — guided Rumble account and Oracle Cloud Free Tier VM setup, intake questions, criteria-based source research with an easy 0–10 potential score, a per-source authorization gate recorded before any download, channel creation, owner-approved validation posts, then an automated RSS→download→upload pipeline on the Muse computer (Oracle VM for download/compression only; upload via the logged-in browser with a compressed file) with a GitHub Pages dashboard and weekly supervision. No GitHub Actions executor.
 ---
 
 # Rumble Mirror — implement and operate
 
 You are setting up an automated YouTube→Rumble mirroring operation for
-your user (the **owner**), for **authorized sources only**. The model:
-research candidate channels by criteria → present the shortlist → ask
-the owner, **per source**, whether they have authorization → only
-sources with a complete authorization record proceed. Architecture,
-decided up front:
+your user (the **owner**), for **authorized sources only**. Assume the
+owner may be starting from zero — a new computer, Muse just installed,
+no Rumble or cloud account yet — and explain each setup step in plain
+language, one decision at a time. The model: guided account/VM setup →
+intake questions → research candidate channels by criteria → present a
+shortlist ranked by an easy-to-understand potential score → ask the
+owner, **per source**, whether they have authorization → only sources
+with a complete authorization record proceed. Architecture, decided up
+front:
 
 - **GitHub = showcase and memory**: this skill repo, plus the owner's
   own repo hosting the dashboard on GitHub Pages (public link) and
@@ -23,8 +27,10 @@ decided up front:
 - **Never GitHub Actions as executor** — account-suspension risk (its
   terms cover CI/CD, not a general cron), worse YouTube bot-check on
   its datacenter IPs, and the Rumble session would live in cache/secrets.
-- **Optional free VM for download/compression only** (§0 step 5). A
-  pipeline host or free VM sits on a datacenter IP that Rumble may
+- **Guided Oracle Cloud Free Tier VM for download/compression only**
+  (§0 step 5) is part of the standard setup: shape
+  `VM.Standard.E2.1.Micro` (1 CPU / 1 GB RAM) with the default storage.
+  A pipeline host or free VM sits on a datacenter IP that Rumble may
   answer with HTTP 403 — it downloads and compresses; the upload route
   that works in practice is the logged-in browser with a compressed
   file (§5). Nothing in the routine may depend on the owner's PC. If a
@@ -118,39 +124,80 @@ decided up front:
      does), check for the reply daily, and send the owner a single
      reminder after 14 days without a reply. If a token arrives, only
      the upload module changes; the rest of the pipeline stays.
-5. **Optional external VM (download/compression only).** A free VM
-   (e.g. Oracle Always Free) can help download and compress, but its
-   datacenter IP can get HTTP 403 from Rumble — do not assign it the
-   upload role (§5). If the owner wants one:
-   - Decide the access route **before** creating anything: which SSH
-     key, whether that key reaches the machine the VM will be used
-     from, and whether the provider allows changing it later (Oracle
-     does not — that mistake forces recreating the instance).
-   - If the creation form blocks assigning a public IP, create the
-     network (VCN/subnet) first, then the instance.
-   - If the displayed cost estimate is above zero, stop before
-     creating and show it to the owner — even inside the free quota.
-   - Free capacity is intermittent (e.g. ARM shapes out of capacity):
-     report the exact error and let the owner choose a smaller shape
-     or wait. Never silently pick a paid shape.
-   - Dynamic groups / IAM policies only with the owner's explicit
-     approval, scoped to the instance.
-   - Small machine hygiene: add swap before video work; check space
+5. **Guided Oracle Cloud Free Tier VM (download/compression only).**
+   Treat this as a standard setup step and walk a beginner through it
+   slowly, explaining each screen before they click. Target shape:
+   **`VM.Standard.E2.1.Micro` — 1 CPU / 1 GB RAM — with the default
+   boot-volume storage** (do not enlarge storage or pick a bigger
+   shape without the owner's explicit decision). Its datacenter IP can
+   get HTTP 403 from Rumble, so never assign it the upload role (§5).
+   - **Create the Oracle Cloud account with the owner present.** They
+     enter their own personal details and complete any email/phone
+     verification themselves. Oracle may request a payment card for
+     identity verification even on the Free Tier: the owner enters it
+     personally on Oracle's site — **never ask for, receive, type or
+     store card data in chat**. Explain before they start that this
+     verification step may appear, so it is not a surprise.
+   - **Decide the access route before creating anything:** generate or
+     choose the SSH key pair, confirm the private key is stored where
+     the machine that will use the VM can reach it, and test that the
+     owner understands where it lives. Oracle does not let you change
+     the instance key later — that mistake forces recreating the
+     instance.
+   - **Network first if needed:** if the creation form blocks
+     assigning a public IP, create the VCN/subnet (with internet
+     gateway and route) first, then the instance. Allow SSH (port 22)
+     only from the owner's current IP where practical; never open
+     extra ports "just in case".
+   - **Create the instance:** current Ubuntu image, shape
+     `VM.Standard.E2.1.Micro`, default boot volume, public IPv4
+     assigned, the SSH public key chosen above. Before the final
+     create click, read the summary back to the owner. **If the
+     displayed cost estimate is above zero, stop and show it to the
+     owner — even inside the free quota.** Never silently pick a paid
+     shape or paid add-on.
+   - **Free capacity is intermittent:** if Oracle reports no capacity
+     for the shape/region, report the exact error and let the owner
+     choose to wait/retry or use an equivalent free shape. Do not
+     substitute a paid shape to get past it.
+   - **First login and hardening:** SSH in with the chosen key, apply
+     system updates, confirm the public IP and hostname, and record
+     (in the owner's notes, not in git) the region, shape, public IP
+     and where the SSH key is stored. Dynamic groups / IAM policies
+     only with the owner's explicit approval, scoped to this instance.
+   - **Honest sizing:** 1 GB RAM is small. **Swap is mandatory before
+     any video work** (create and enable a swap file, persisted across
+     reboot). Downloads and compression on the VM are **strictly
+     sequential** — one file at a time — and compression will be slow;
+     if the Muse computer is faster, compress there instead and use
+     the VM mainly for downloading. Aggressive cleanup: check space
      before every large download; delete the original after verified
      compression + confirmed upload; delete the compressed file after
      publication; keep only previews, metadata and the queue; rotate
      logs weekly.
 
-## 1. Rumble account (owner present)
+## 1. Rumble account (owner present, guided step by step)
 
-- Guide creation or login of the owner's Rumble account. The password
-  is entered through the **secure entry card / vault — never in chat,
-  never typed by you into a form from a chat message**.
-- The one-time login happens in the pipeline's persistent browser
-  profile (`~/workspace/rumble-mirror/profile/`) so the uploader
-  inherits the session. The owner performs the login step; you verify
-  the result (upload page opens authenticated; `uploader.py --inspect`
-  locates the form).
+Walk a beginner through this one screen at a time; do not assume they
+already have an account or know the vocabulary.
+
+1. **Create the account together.** Open Rumble's sign-up page with the
+   owner present. They choose the username/handle and enter their own
+   email; they complete any email verification or human-verification
+   step themselves. The password is entered through the **secure
+   entry card / vault — never in chat, never typed by you into a form
+   from a chat message**. If the desired username is taken, the owner
+   picks the alternative; never invent one for them.
+2. **First login in the right profile.** The one-time login happens in
+   the pipeline's persistent browser profile
+   (`~/workspace/rumble-mirror/profile/`) so the uploader inherits the
+   session. The owner performs the login step; you verify the result
+   (upload page opens authenticated; `uploader.py --inspect` locates
+   the form).
+3. **Basic account checks before building anything:** confirm the
+   account email is verified, note the exact account handle, and
+   immediately verify **syndication is OFF** (YouTube/Facebook/Vimeo)
+   in account settings — leave it off (standing rule 4).
 - **Profiles are distinct.** Logging into Rumble in the Muse browser
   does not log in the local uploader profile, and vice versa. Know
   which profile each route uses, and run the session check on the
@@ -159,32 +206,76 @@ decided up front:
   `u_s` cookie expiry, never its value). Sessions last ~30 days; warn
   the owner about a week before expiry. Expired session = pause and
   ask for a fresh owner login.
-- Immediately verify **syndication is OFF** (YouTube/Facebook/Vimeo)
-  in account settings, and leave it off.
 - Explain the money honestly before building anything: US$ 50 settled
   cashout minimum, deposits can take 1–180 days, estimates settle over
   15–60 days, cash can take ~6 months; no official RPM table; earnings
   are account-level only (no per-channel revenue metric exists).
 
-## 2. Research candidates, then the authorization question (per source)
+## 2. Intake, scored curation, then the authorization question
 
-The flow is fixed: **criteria-based search → shortlist presented →
-per-source authorization question → record → only then config.**
+The flow is fixed: **intake questions → criteria-based search →
+shortlist ranked by potential score → per-source authorization
+question → record → only then config.**
 
-1. **Criteria first, with the owner:** niche, language, activity
-   (uploads/week), proven view counts, catalog size, and video length
-   compatible with the channel minimum (a source whose typical video is
-   under the minimum will starve the channel — check the distribution,
-   not the average). Evergreen niches (finance, explainer, crime,
-   health, history…) seed from back catalog; news/politics publishes
-   fresh releases only. Start from what the owner can plausibly
-   authorize: their own channels, creators they know or can ask, and
-   public-domain/CC catalogs in the niche.
-2. **Shortlist with numbers:** multi-source = 3 active sources + 1–2
-   backups; single-source = 1 source + a disabled pivot. Resolve each
-   candidate's YouTube `channel_id` from its handle via yt-dlp
-   metadata. **Never guess an ID** — an unconfirmable candidate stays
-   off the list with a TODO.
+1. **Intake questions first — ask, record, and let the answers drive
+   everything after.** Before researching anything, ask the owner in
+   plain language (one consolidated message is fine):
+   - **How many channels** do you want to bring from YouTube to Rumble
+     to start with? (Suggest starting small — 1–3 — and expanding
+     after the first 30-day evaluation; the owner decides.)
+   - **Posting frequency per channel?** (e.g. 1/day, 2/day, a few per
+     week.) Derive each channel's `daily_cap` from this answer; the
+     cap is a ceiling, not a target.
+   - **Theme/niche** — a specific theme they have in mind, or are they
+     open to suggestions based on what performs on Rumble?
+   - **Language and target audience?**
+   - **Starting point for sources:** their own YouTube channels,
+     creators they know or could ask for authorization, or
+     public-domain/CC catalogs?
+   Record the answers in the operation notes and use them to set the
+   research criteria, the number of channels created in §3, and each
+   channel's cap. If an answer changes later, that is a scope change
+   needing explicit confirmation (standing rule 2).
+2. **Research and curate with a potential score.** Search by the
+   intake criteria: niche, language, activity (uploads/week), proven
+   view counts, catalog size, and video length compatible with the
+   channel minimum (a source whose typical video is under the minimum
+   will starve the channel — check the distribution, not the
+   average). Evergreen niches (finance, explainer, crime, health,
+   history…) seed from back catalog; news/politics publishes fresh
+   releases only. Start from what the owner can plausibly authorize:
+   their own channels, creators they know or can ask, and
+   public-domain/CC catalogs in the niche. Multi-source channel =
+   3 active sources + 1–2 backups; single-source = 1 source + a
+   disabled pivot. Resolve each candidate's YouTube `channel_id` from
+   its handle via yt-dlp metadata. **Never guess an ID** — an
+   unconfirmable candidate stays off the list with a TODO.
+   For **each candidate**, assign a **potential score from 0 to 10**
+   estimating its chance to gain views and monetize with Rumble's
+   audience, with a **one-line rationale** a beginner immediately
+   understands (for example: "8/10 — politics niche with strong Rumble
+   demand, daily uploads match your 2/day goal, little direct
+   competition on Rumble"). Weigh:
+   - **Niche fit with Rumble's audience and estimated RPM** —
+     politics/news and finance/crypto have historically been the
+     strongest earners; there is **no official RPM table**, so label
+     every RPM figure an estimate, never a promise.
+   - **Source size and momentum** — subscribers, recent views per
+     video, and whether views are growing, flat or falling.
+   - **Cadence fit** — the source's upload frequency vs the owner's
+     desired posting frequency from intake (a monthly source cannot
+     feed a daily channel alone).
+   - **Length/format fit** — typical duration vs the channel minimum,
+     evergreen vs time-sensitive content.
+   - **Competition/presence on Rumble** — an official active channel
+     or strong mirrors already there lower the score (see step 3).
+   - **Authorization feasibility** — own channel (easiest), a reachable
+     creator who could plausibly grant documented authorization, or a
+     CC/public-domain catalog; an unreachable major creator scores low
+     here however big they are.
+   The score is a curation aid for the owner's choice — an estimate
+   with stated uncertainty, never a guarantee of views or income, and
+   it **never bypasses the authorization question** in step 5.
 3. **Practical filter (secondary, NOT a rights basis):** prefer sources
    with no official *active* Rumble channel, so the mirror does not
    compete with the creator's own presence. **External search is
@@ -200,8 +291,14 @@ per-source authorization question → record → only then config.**
    **never** makes republication acceptable by itself — it only
    informs the business case. If an authorized creator later launches
    their own Rumble channel, revisit the arrangement with the owner.
-4. **Present the shortlist** — candidates, numbers, proposed brand name
-   and cadence — and then ask for the authorization records in **one
+4. **Present the shortlist ranked by potential score** — highest score
+   first, each candidate with its 0–10 score, one-line rationale, key
+   numbers, proposed brand name and cadence — so the owner immediately
+   sees which channels have the most potential and why, and can pick
+   how many to start with (matching the intake answer). State plainly
+   that scores and RPM figures are estimates, not promises. The owner
+   chooses the sources; the score only informs that choice.
+5. **Ask the authorization question** for the chosen sources, in **one
    consolidated, pre-filled question covering every chosen source and
    every field**. Do not drip-feed follow-up questions field by field.
    Once the owner has standard terms, pre-fill the question with them
@@ -232,7 +329,7 @@ per-source authorization question → record → only then config.**
    CC BY-NC is out; CC BY-SA needs a share-alike check first. If the
    owner does not have authorization yet, that source waits — offer to
    draft the request to the creator; do not proceed on an expectation.
-5. **No record, no source.** A source the owner cannot document stays
+6. **No record, no source.** A source the owner cannot document stays
    **out of `config.yaml`** (keep it on a revisitable candidate list in
    the channel notes, not in the pipeline). A bare "yes, I have
    authorization" in chat is the start of the record, not the record:
@@ -272,8 +369,9 @@ per-source authorization question → record → only then config.**
   source file. Descriptions must remain untouched by branding.
 - Register each channel in `config.yaml` in **validation mode**
   (`enabled: false`): niche, canonical `rumble_channel` URL with
-  numeric id, `daily_cap` (evergreen 1/day; news up to 2/day — a
-  ceiling, not a target), `min_duration_sec` (evergreen 360–600; news
+  numeric id, `daily_cap` (derived from the owner's intake frequency;
+  defaults evergreen 1/day, news up to 2/day — a ceiling, not a
+  target), `min_duration_sec` (evergreen 360–600; news
   ~300), `description_lines`, `tags` (source name included), and
   **only sources with a complete authorization record**, each with its
   `authorization` block and `enabled` flag. Backups/pivots stay
@@ -312,8 +410,9 @@ results. **Full automation** (the default once validation posts are
 confirmed live): the owner approves the routine **once** — no
 video-by-video approval after that. Field-tested shape:
 
-- Rounds **every 12h**; cap **2 uploads/day/channel** (or the lower
-  cap the owner approved); **newest releases first, then back
+- Rounds **every 12h**; each channel's cap is the `daily_cap` derived
+  from the owner's intake frequency (field-tested default:
+  **2 uploads/day/channel**); **newest releases first, then back
   catalog**; standard metadata template; anti-duplication check
   before every upload; the published URL registered in the queue the
   moment it exists; aggressive cleanup (files deleted on confirmed
